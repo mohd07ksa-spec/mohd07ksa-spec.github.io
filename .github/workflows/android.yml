@@ -22,6 +22,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk academy.apk
           cp android/online/build/outputs/apk/debug/online-debug.apk academy-online.apk
           cp android/analyzer/build/outputs/apk/debug/analyzer-debug.apk aqar-analyzer.apk
+          cp android/plan/build/outputs/apk/debug/plan-debug.apk ramadan-plan.apk
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -31,4 +32,5 @@ jobs:
             academy.apk
             academy-online.apk
             aqar-analyzer.apk
+            ramadan-plan.apk
           make_latest: true
