@@ -37,9 +37,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript(
-            "(function(){var s=document.getElementById('sheet');if(s){s.remove();return 'closed';}" +
-            "var b=document.querySelector('[data-a=quit],[data-a=home]');if(b){b.click();return 'nav';}return 'exit';})()",
+        web.evaluateJavascript("window.__back?window.__back():'exit'",
             v -> { if (v != null && v.contains("exit")) MainActivity.super.onBackPressed(); });
     }
 }
