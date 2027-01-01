@@ -101,9 +101,12 @@ const DAY=["الأحد","الإثنين","الثلاثاء","الأربعاء","
 const fd=s=>{const d=D(s);return DAY[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()]};
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 /* ---------- المحتوى: نسخة داخل التطبيق + تحديث من النت ---------- */
-let C=BASE,UNITS,ALL,Q,PL,SS;
+let S,C=BASE,UNITS,ALL,Q,PL,SS;
 const valid=c=>c&&c.v>0&&Array.isArray(c.units)&&c.units.length&&c.plan&&Array.isArray(c.plan.sessions)&&c.figs;
-function use(c){C=c;UNITS=c.units;PL=c.plan;SS=PL.sessions;Q={};ALL=[];UNITS.forEach(u=>u.qs.forEach(q=>{q.u=u;Q[q.id]=q;ALL.push(q)}))}
+function use(c){C=c;UNITS=c.units;PL=c.plan;SS=PL.sessions;SS.forEach(s=>{s.od=s.od||s.date});Q={};ALL=[];UNITS.forEach(u=>u.qs.forEach(q=>{q.u=u;Q[q.id]=q;if(!u.later&&!q.later)ALL.push(q)}));dates()}
+/* تواريخ الجلسات بعد «ابدأ من حيث وقفت» */
+function dates(){const m=S&&S.plan&&S.plan.dt||{};SS.forEach(s=>{s.date=m[s.id]||s.od});SS.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+const LEN=s=>s.mins.reduce((a,b)=>a+b,0)*60;
 (function(){let c=BASE;try{const x=JSON.parse(ls.get(CK));if(valid(x)&&x.v>c.v)c=x}catch(e){}use(c)})();
 let netState=navigator.onLine?"":"off";
 async function update(){
@@ -115,10 +118,9 @@ async function update(){
 function badge(){const b=$("#net");if(b){b.textContent=netState==="on"?"محدّث":netState==="off"?"بدون نت":"";b.className="net"+(netState==="on"?" on":"")}}
 addEventListener("online",update);addEventListener("offline",()=>{netState="off";badge()});
 /* ---------- التقدم ---------- */
-let S;
 const fresh=()=>({v:1,xp:0,start:today(),days:{},q:{},updatedAt:0});
 function norm(){S.q=S.q||{};S.days=S.days||{};S.xp=S.xp||0;if(!S.plan)S.plan={};S.plan.done=S.plan.done||{};S.plan.w=S.plan.w||{};S.plan.tm=S.plan.tm||{}}
-try{S=JSON.parse(ls.get(KEY))||fresh()}catch(e){S=fresh()}norm();
+try{S=JSON.parse(ls.get(KEY))||fresh()}catch(e){S=fresh()}norm();dates();
 function save(){S.updatedAt=Date.now();if(!ls.set(KEY,JSON.stringify(S)))pop("التخزين ممتلئ، انسخ تقدمك")}
 const qs=id=>S.q[id]||{},mastered=id=>(qs(id).l||0)>=2,seen=id=>!!S.q[id];
 const DN=["","سهل","متوسط","صعب","خبير"],DC=["","#8FA8C2","#4FD18B","#FFB020","#FF6B6B"];
@@ -131,7 +133,7 @@ function streak(){let n=0,d=today();if(!(S.days[d]>=10))d=addDays(d,-1);while(S.
 const wrong=()=>ALL.filter(q=>qs(q.id).w);
 const isDone=s=>!!S.plan.done[s.id];
 /* السؤال مفتوح لو مستواه وصلك، أو لو درسه خلص */
-const open=q=>q.s?!!S.plan.done[q.s]:q.d<=maxD();
+const open=q=>q.s&&!q.u.later?!!S.plan.done[q.s]:q.d<=maxD();
 function daily(){
  const p=[],add=(a,n)=>{for(const q of a){if(n<=0||p.length>=10)break;if(!p.includes(q)){p.push(q);n--}}};
  const due=ALL.filter(q=>{const s=qs(q.id);return seen(q.id)&&!s.w&&s.d&&s.d<=today()&&s.l<4});
@@ -140,52 +142,52 @@ function daily(){
  add(shuffle(ALL.filter(q=>open(q)&&!mastered(q.id))),10);add(shuffle(ALL.filter(open)),10);
  return shuffle(p);
 }
-function unitPick(u){const a=u.qs.filter(q=>open(q)||(u.id==="estate"&&q.d<=maxD()));const w=a.filter(q=>qs(q.id).w),n=a.filter(q=>!seen(q.id)).sort((x,y)=>x.d-y.d),l=a.filter(q=>seen(q.id)&&!mastered(q.id)&&!qs(q.id).w);let p=[...w,...n,...l];if(p.length<10)p=p.concat(shuffle(a.filter(q=>!p.includes(q))));return p.slice(0,10)}
+function unitPick(u){const a=aq(u).filter(q=>open(q)||(u.id==="estate"&&q.d<=maxD()));const w=a.filter(q=>qs(q.id).w),n=a.filter(q=>!seen(q.id)).sort((x,y)=>x.d-y.d),l=a.filter(q=>seen(q.id)&&!mastered(q.id)&&!qs(q.id).w);let p=[...w,...n,...l];if(p.length<10)p=p.concat(shuffle(a.filter(q=>!p.includes(q))));return p.slice(0,10)}
 /* ---------- الشاشات ---------- */
 const LOGO='<svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1C2A39"/><g transform="translate(256 256) scale(.92) translate(-260.0 -257.8)"><g transform="translate(-14 -6)"><g fill="none" stroke="#FFCC4D" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"><path d="M336 132 A72 72 0 1 0 270 232 H344"/><path d="M270 232 A104 104 0 1 0 372 384"/></g><path d="M267.0 306.556 L318 336 L267.0 365.444Z" fill="#FFCC4D" stroke="#FFCC4D" stroke-width="16" stroke-linejoin="round"/></g></g></svg>';
 const head=sub=>`<div class="top">${LOGO}<div class="brand">أكاديمية المحتوى العقاري<small>${sub}</small></div><span class="net" id="net"></span></div>`;
 let view="today",cur=null,openWk=null;
 function go(v){view=v;cur=null;stopTick();const m={today:vToday,plan:vPlan,units:vUnits,prog:vProg};(m[v]||vToday)();$("#nav").hidden=false;$("#nav").style.display="";document.querySelectorAll("#nav button").forEach(b=>b.dataset.v===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));badge();scrollTo(0,0)}
 const fig=f=>f&&C.figs[f]?`<div class="fig">${C.figs[f]}</div>`:"";
-const weekNo=()=>Math.floor(diff(PL.start,today())/7)+1;
 function qCard(){const c=Math.min(cnt(),99),done=c>=20;return`<div class="card"><div class="flex"><b>أسئلة اليوم</b><b class="n">${c} من 20</b></div><div class="bar g" style="margin:8px 0 14px"><i style="width:${Math.min(100,c*5)}%"></i></div><button class="btn ${done?"sec":""}" data-a="daily">${done?"خلصت هدفك. جولة زيادة؟":c>=10?"الجولة الثانية: 10 أسئلة":c?"كمّل أسئلة اليوم":"ابدأ: 10 أسئلة"}</button>${wrong().length?`<button class="btn sec" style="margin-top:8px" data-a="wrong">راجع أخطائي (${wrong().length})</button>`:""}</div>`}
-function sCard(s,lab,late){return`<div class="card main"><div class="lab ${late?"late":""}">${lab}</div><h3>${esc(s.t)}</h3><p class="why">${esc(s.why)}</p><div class="out"><b>تطلع بـ:</b> ${esc(s.out)}</div><button class="btn" data-s="${s.id}">${S.plan.tm[s.id]?"كمّل الجلسة":"افتح الجلسة، 90 دقيقة"}</button></div>`}
+function sCard(s,lab,late){return`<div class="card main"><div class="lab ${late?"late":""}">${lab}</div><h3>${esc(s.t)}</h3><p class="why">${esc(s.why)}</p><div class="out"><b>تطلع بـ:</b> ${esc(s.out)}</div><button class="btn" data-s="${s.id}">${S.plan.tm[s.id]?"كمّل الجلسة":`افتح الجلسة، ${LEN(s)/60} دقيقة`}</button></div>`}
+const wkOf=s=>PL.weeks.find(x=>x.n===s.wk);
+function shiftPlan(go1){const und=SS.filter(s=>!isDone(s)),m={};let d=today();const fx=und.filter(s=>s.fix&&s.od>=today()).map(s=>s.od);
+ und.forEach(s=>{if(s.fix&&s.od>=today()){m[s.id]=s.od;return}while(fx.includes(d))d=addDays(d,1);m[s.id]=d;d=addDays(d,1)});
+ const L=und.find(s=>s.t==="يوم الإطلاق");if(go1){S.plan.dt=Object.assign(S.plan.dt||{},m);dates();save()}return L?m[L.id]:addDays(d,-1)}
 function vToday(){
- const t=today(),wd=D(t).getDay(),ses=SS.find(s=>s.date===t),late=SS.filter(s=>s.date<t&&!isDone(s)),next=SS.find(s=>s.date>t&&!isDone(s)),dn=SS.filter(isDone).length;
- const wk=weekNo(),w=PL.weeks.find(x=>x.n===wk);let h="",sub="";
- if(t<PL.start){const n=diff(t,PL.start);sub=n===1?"الخطة تبدأ بكرة":`الخطة تبدأ بعد ${n===2?"يومين":n+" أيام"}`;
-  h=`<div class="card"><div class="lab">تبدأ ${fd(PL.start)}</div><h3>${esc(SS[0].t)}</h3><p class="why">هذي أول جلسة. لين وقتها، سخّن بأسئلة اليوم.</p><button class="btn sec" data-s="${SS[0].id}">شوف الدرس من الحين</button></div>`}
+ const t=today(),ses=SS.find(s=>s.date===t),late=SS.filter(s=>s.date<t&&!isDone(s)),next=SS.find(s=>s.date>t&&!isDone(s)),dn=SS.filter(isDone).length;
+ let h="",sub="";const all=!SS.some(s=>!isDone(s)),f=ses||late[0]||next||SS[SS.length-1];
+ if(t<SS[0].date){const n=diff(t,SS[0].date);sub=n===1?"الخطة تبدأ بكرة":`الخطة تبدأ بعد ${n===2?"يومين":n+" أيام"}`;
+  h=`<div class="card"><div class="lab">تبدأ ${fd(SS[0].date)}</div><h3>${esc(SS[0].t)}</h3><p class="why">هذي أول جلسة. لين وقتها، سخّن بأسئلة اليوم.</p><button class="btn sec" data-s="${SS[0].id}">شوف الدرس من الحين</button></div>`}
+ else if(all){sub="خلصت الخطة";h=`<div class="card main"><h3>خلصت كل الجلسات</h3><p class="why">${SS.length} جلسة بيدك. راجع أخطاءك، وكلّمني نرسم الشهر الجاي.</p></div>`}
  else{
-  sub=w?`الأسبوع ${wk} من ${PL.weeks.length}: ${esc(w.t)}`:"خلصت الخطة";
-  const r=PL.rest&&t>=PL.rest.from&&t<=PL.rest.to;
-  if(ses&&!isDone(ses))h=sCard(ses,"جلسة اليوم");
-  else if(ses)h=`<div class="card"><div class="lab">خلصت جلسة اليوم</div><h3>${esc(ses.t)}</h3><p class="why">باقي لك أسئلة اليوم بس.</p></div>`;
-  else if(r)h=`<div class="card"><div class="lab">${esc(PL.rest.t)}</div><p>${esc(PL.rest.p)}</p></div>`;
-  else if(wd===3&&!late.length)h=`<div class="card"><div class="lab">يوم التعويض</div><h3>ما عليك شي متأخر</h3><p class="why">سوّ أسئلة اليوم، وركّز على قناتك.</p></div>`;
-  else if(wd===6)h=`<div class="card"><div class="lab">يوم مرن</div><h3>حلل فيديو عقاري واحد</h3><p class="why">ليش ما مرّيت؟ ليش كمّلت؟ هل ملّيت؟ وش طلب منك؟ لو انشغلت بقناتك، تكفي أسئلة اليوم.</p></div>`;
-  if(late.length){const s=late[0];if(wd===3||!ses||isDone(ses))h+=sCard(s,`تعوّضها متى ما قدرت · كانت ${fd(s.date)}`,1);else h+=`<p class="hint" style="margin:0 4px 12px">عندك ${late.length===1?"جلسة":late.length===2?"جلستين":late.length+(late.length<11?" جلسات":" جلسة")} تعوّضها. خلها للأربعاء، واليوم خلص جلسة اليوم.</p>`}
+  sub=`الأسبوع ${f.wk} من ${PL.weeks.length}: ${esc(wkOf(f).t)}`;
+  if(late.length>=3)h+=`<div class="card"><div class="lab late">عندك ${late.length}${late.length<11?" جلسات":" جلسة"} فاتت</div><p class="why">ما عليك تعوّضها كلها. كمّل من اللي وقفت عنده، والتواريخ تتحرك معك.</p><button class="btn sec" data-a="shq">ابدأ من حيث وقفت</button></div>`;
+  if(ses&&!isDone(ses))h+=sCard(ses,"جلسة اليوم");
+  else if(ses)h+=`<div class="card"><div class="lab">خلصت جلسة اليوم</div><h3>${esc(ses.t)}</h3><p class="why">باقي لك أسئلة اليوم بس.</p></div>`;
+  if(late.length&&late.length<3){const s=late[0];if(!ses||isDone(ses))h+=sCard(s,`فاتتك · كانت ${fd(s.date)}`,1);else h+=`<button class="btn sec" style="margin:0 0 12px" data-s="${s.id}">فاتتك: ${esc(s.t)}</button>`}
   if(!h&&next)h=sCard(next,"الجاية: "+fd(next.date));
-  if(!SS.some(s=>!isDone(s)))h=`<div class="card main"><h3>خلصت كل الجلسات</h3><p class="why">50 جلسة بيدك. راجع أخطاءك، وكلّمني نرسم الشهر الجاي.</p></div>`;
  }
- app.innerHTML=head(sub)+`<h1 style="margin-bottom:14px">${fd(t)}</h1>`+h+qCard()+`<div class="flex" style="margin:16px 4px 6px"><span>تقدم الخطة</span><span class="hint" style="margin:0">${dn} من ${SS.length} جلسة</span></div><div class="bar"><i style="width:${dn/SS.length*100}%"></i></div>`;
+ const L=SS.find(s=>s.t==="يوم الإطلاق"),ld=L&&!isDone(L)?diff(t,L.date):0;
+ app.innerHTML=head(sub)+`<h1 style="margin-bottom:${ld>0?4:14}px">${fd(t)}</h1>`+(ld>0?`<p class="sub" style="margin:0 0 14px">${ld===1?"الإطلاق بكرة":ld===2?"باقي يومين على الإطلاق":`باقي ${ld} ${ld<11?"أيام":"يوم"} على الإطلاق`}</p>`:"")+h+qCard()+`<div class="flex" style="margin:16px 4px 6px"><span>تقدم الخطة</span><span class="hint" style="margin:0">${dn} من ${SS.length} جلسة</span></div><div class="bar"><i style="width:${dn/SS.length*100}%"></i></div>`;
 }
 function vPlan(){
- const t=today(),wn=Math.max(1,Math.min(weekNo(),PL.weeks.length));if(openWk===null)openWk=wn;let h="",lp="";
- PL.weeks.forEach(w=>{const p=PL.phases.find(x=>x.id===w.ph),ss=SS.filter(s=>s.wk===w.n),d=ss.filter(isDone).length,a=addDays(PL.start,(w.n-1)*7);
+ const t=today(),wf=SS.find(s=>s.date>=t&&!isDone(s))||SS.find(s=>!isDone(s))||SS[SS.length-1],wn=wf.wk;if(openWk===null)openWk=wn;let h="",lp="";
+ PL.weeks.forEach(w=>{const p=PL.phases.find(x=>x.id===w.ph),ss=SS.filter(s=>s.wk===w.n),d=ss.filter(isDone).length,a=ss[0].date;
   if(p.id!==lp){h+=`<h2 style="color:${p.c}">${esc(p.t)}</h2>`;lp=p.id}
   const op=openWk===w.n;
   h+=`<div class="wk"><button data-wk="${w.n}" aria-expanded="${op}"><span class="no" style="background:${p.c}">${w.n}</span><span class="tt">${esc(w.t)}<small>يبدأ ${fd(a)}</small></span><span class="ct">${d===ss.length?"✓ خلص":d+" من "+ss.length}</span></button>`;
-  if(op){h+=ss.map(s=>{const dn=isDone(s),lt=!dn&&s.date<t;return`<button class="s ${dn?"done":""} ${lt?"late":""} ${s.date===t?"now":""}" data-s="${s.id}"><span class="ck">${dn?"✓":""}</span><span><b>${esc(s.t)}</b><small>${fd(s.date)}${lt?" · تعوّضها":""} · ${esc(s.out)}</small></span></button>`}).join("");
-   h+=`<div class="flexday">${w.n===10?esc(PL.rest.p):"الأربعاء تعويض، والسبت مرن لقناتك."}</div>`}
+  if(op){h+=ss.map(s=>{const dn=isDone(s),lt=!dn&&s.date<t;return`<button class="s ${dn?"done":""} ${lt?"late":""} ${s.date===t?"now":""}" data-s="${s.id}"><span class="ck">${dn?"✓":""}</span><span><b>${esc(s.t)}</b><small>${fd(s.date)}${lt?" · تعوّضها":""} · ${esc(s.out)}</small></span></button>`}).join("")}
   h+="</div>"});
- app.innerHTML=head("11 أسبوع، وكل جلسة 90 دقيقة")+h;
+ app.innerHTML=head(`${PL.weeks.length} أسبوع، وكل يوم جلسة`)+h;
 }
 function vSession(id){
  const s=SS.find(x=>x.id===id);if(!s)return go("today");view="session";cur=s;$("#nav").style.display="none";
  const dn=isDone(s),lq=ALL.filter(q=>q.s===id);
  app.innerHTML=`<div class="back"><button class="close" data-a="home" aria-label="رجوع">→</button><span class="hint" style="margin:0">الأسبوع ${s.wk} · ${fd(s.date)}</span></div>
  <h1>${esc(s.t)}</h1><p class="sub" style="margin:6px 0 14px">${esc(s.why)}</p>
- <div class="card timer"><div class="clock" id="clk">90:00</div><div class="stg" id="stg">${s.mins.map(m=>`<div style="flex:${m}"><i style="width:0"></i></div>`).join("")}</div><div class="stt" id="stt"></div><div class="row"><button class="btn" data-a="tgo" id="tgo">ابدأ الوقت</button><button class="btn sec" data-a="trs">من جديد</button></div></div>
+ <div class="card timer"><div class="clock" id="clk"></div><div class="stg" id="stg">${s.mins.map(m=>`<div style="flex:${m}"><i style="width:0"></i></div>`).join("")}</div><div class="stt" id="stt"></div><div class="row"><button class="btn" data-a="tgo" id="tgo">ابدأ الوقت</button><button class="btn sec" data-a="trs">من جديد</button></div></div>
  <h2>الدرس</h2>${fig(s.fig)}<div class="learn">${s.learn.map(x=>`<p>${rich(x)}</p>`).join("")}</div>
  <h2>الخطوات</h2>${s.steps.map((x,i)=>`<div class="step"><span>${i+1}</span><div>${esc(x)}</div></div>`).join("")}
  <div class="out"><b>تطلع بـ:</b> ${esc(s.out)}</div>
@@ -193,24 +195,27 @@ function vSession(id){
  <button class="btn sec" style="margin-top:8px" data-a="cpw">انسخ شغلي وأرسله لـClaude يصححه</button>
  ${lq.length&&dn?`<button class="btn sec" style="margin-top:8px" data-a="lq">أسئلة الدرس (${lq.length})</button>`:""}
  <button class="btn" style="margin-top:18px" data-a="done">${dn?"رجّعها: ما خلصتها":lq.length?`خلصت الجلسة، عطني أسئلتها (${lq.length})`:"خلصت الجلسة"}</button>
- ${lq.length?"":'<p class="hint">أسئلة هذا الدرس تنضاف بعد ما نتعلمه سوا، وتوصلك مع النت.</p>'}`;
+ ${lq.length?"":'<p class="hint">هذي جلسة تطبيق، واختبارها هو اللي تطلع فيه.</p>'}`;
  tick();scrollTo(0,0);
 }
 /* ---------- المؤقت: 90 دقيقة وما يزيد ---------- */
 let TK=null;const stopTick=()=>{clearInterval(TK);TK=null};
-const el=id=>{const t=S.plan.tm[id];return t?Math.min(5400,(t.a||0)+(t.r?(Date.now()-t.r)/1000:0)):0};
+const el=id=>{const t=S.plan.tm[id];return t?Math.min(LEN(SS.find(x=>x.id===id)),(t.a||0)+(t.r?(Date.now()-t.r)/1000:0)):0};
 function tick(){stopTick();draw();if(cur&&(S.plan.tm[cur.id]||{}).r)TK=setInterval(draw,1000)}
 function draw(){if(!cur||view!=="session"||!$("#clk"))return stopTick();
- const e=el(cur.id),left=Math.max(0,Math.ceil(5400-e)),run=!!(S.plan.tm[cur.id]||{}).r;$("#clk").textContent=pad(Math.floor(left/60))+":"+pad(left%60);
+ const LN=LEN(cur),e=el(cur.id),left=Math.max(0,Math.ceil(LN-e)),run=!!(S.plan.tm[cur.id]||{}).r;$("#clk").textContent=pad(Math.floor(left/60))+":"+pad(left%60);
  let a=0,k=0;const nm=cur.mins.length;cur.mins.forEach((m,i)=>{const b=a+m*60;const f=Math.max(0,Math.min(1,(e-a)/(m*60)));$("#stg").children[i].firstChild.style.width=f*100+"%";if(e>=a)k=i;a=b});
- $("#stt").textContent=e>=5400?"خلص وقتك. وقّف هنا وأرسل اللي عندك.":!e?"90 دقيقة، وما يزيد عنها":`الخطوة ${k+1} من ${nm}`;
- $("#tgo").textContent=e>=5400?"انتهى الوقت":run?"إيقاف مؤقت":e?"كمّل الوقت":"ابدأ الوقت";$("#tgo").disabled=e>=5400;
- if(e>=5400&&run){S.plan.tm[cur.id]={a:5400,r:0};save();stopTick()}}
+ $("#stt").textContent=e>=LN?"خلص وقتك. وقّف هنا وأرسل اللي عندك.":!e?LN/60+" دقيقة، وما يزيد عنها":`الخطوة ${k+1} من ${nm}`;
+ $("#tgo").textContent=e>=LN?"انتهى الوقت":run?"إيقاف مؤقت":e?"كمّل الوقت":"ابدأ الوقت";$("#tgo").disabled=e>=LN;
+ if(e>=LN&&run){S.plan.tm[cur.id]={a:LN,r:0};save();stopTick()}}
 /* ---------- الأسئلة ---------- */
-const us=u=>{const n=u.qs.length,m=u.qs.filter(q=>mastered(q.id)).length;return{n,m,p:m/n*100}};
-function vUnits(){app.innerHTML=head(ALL.length+" سؤال في "+UNITS.length+" وحدات")+qCard()+`<h2>الوحدات</h2>`+UNITS.map(u=>{const s=us(u);return`<button class="unit" data-u="${u.id}"><span class="ic">${u.icon}</span><span><b>${esc(u.title)}</b><span class="bar g" style="display:block"><i style="width:${s.p}%"></i></span></span><span class="ct">${s.m} من ${s.n}</span></button>`}).join("")}
-function vUnit(id){const u=UNITS.find(x=>x.id===id),s=us(u),lk=u.qs.filter(q=>!q.s&&!open(q)).length,ls2=u.qs.filter(q=>q.s&&!open(q)).length;view="unit";$("#nav").style.display="none";
- app.innerHTML=`<div class="back"><button class="close" data-a="units" aria-label="رجوع">→</button><b>${u.icon} ${esc(u.title)}</b></div><div class="card"><div class="flex"><span>أتقنت</span><b class="n">${s.m} من ${s.n}</b></div><div class="bar g" style="margin:8px 0 14px"><i style="width:${s.p}%"></i></div><button class="btn" data-a="unitgo" data-id="${u.id}">ابدأ 10 أسئلة</button>${lk?`<p class="hint">${lk} أسئلة أصعب، فيها الفراغات، تنفتح لما يرتفع مستواك.</p>`:""}${ls2?`<p class="hint">${ls2} سؤال ينفتح لما تخلص جلسته في الخطة.</p>`:""}</div><h2>الخلاصة</h2><ul class="sum">${u.summary.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;scrollTo(0,0)}
+const aq=u=>u.qs.filter(q=>u.later||!q.later);
+const us=u=>{const n=aq(u).length,m=aq(u).filter(q=>mastered(q.id)).length;return{n,m,p:m/n*100}};
+const uBtn=u=>{const s=us(u);return`<button class="unit" data-u="${u.id}"><span class="ic">${u.icon}</span><span><b>${esc(u.title)}</b><span class="bar g" style="display:block"><i style="width:${s.p}%"></i></span></span><span class="ct">${s.m} من ${s.n}</span></button>`};
+let lateOpen=false;
+function vUnits(){const A=UNITS.filter(u=>!u.later),B=UNITS.filter(u=>u.later);app.innerHTML=head(ALL.length+" سؤال في "+A.length+(A.length<11?" وحدات":" وحدة"))+qCard()+`<h2>الوحدات</h2>`+A.map(uBtn).join("")+(B.length?`<button class="btn sec" style="margin-top:14px" data-a="lt" aria-expanded="${lateOpen}">خدمة الشركات، مؤجلة (${B.length} وحدات)</button>${lateOpen?`<p class="hint">ما تدخل في أسئلة اليوم ولا في مستواك. ترجع لها لما ترجع للشركات.</p>`+B.map(uBtn).join(""):""}`:"")}
+function vUnit(id){const u=UNITS.find(x=>x.id===id),s=us(u),lk=aq(u).filter(q=>!q.s&&!open(q)).length,ls2=aq(u).filter(q=>q.s&&!open(q)).length,can=unitPick(u).length;view="unit";$("#nav").style.display="none";
+ app.innerHTML=`<div class="back"><button class="close" data-a="units" aria-label="رجوع">→</button><b>${u.icon} ${esc(u.title)}</b></div><div class="card"><div class="flex"><span>أتقنت</span><b class="n">${s.m} من ${s.n}</b></div><div class="bar g" style="margin:8px 0 14px"><i style="width:${s.p}%"></i></div>${can?`<button class="btn" data-a="unitgo" data-id="${u.id}">ابدأ ${can} أسئلة</button>`:""}${lk?`<p class="hint">أسئلة أصعب تنفتح لما يرتفع مستواك: ${lk}</p>`:""}${ls2?`<p class="hint">أسئلة تنفتح لما تخلص جلستها في الخطة: ${ls2}</p>`:""}</div><h2>الخلاصة</h2><ul class="sum">${u.summary.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;scrollTo(0,0)}
 function vProg(){const o=overall(),i=tier(o.pf),nx=TIERS[i+1],lo=TIERS[i][0],w=nx?Math.max(2,(o.pf-lo)/(nx[0]-lo)*100):100,dn=SS.filter(isDone).length;
  app.innerHTML=head("كل شي محفوظ في جهازك")+`<div class="card"><div class="lab">مستواك</div><h3>${TIERS[i][1]}</h3><div class="bar"><i style="width:${w}%"></i></div><p class="hint">${nx?`باقي ${Math.max(1,Math.ceil(nx[0]-o.pf))}% وتصير ${nx[1]}`:"وصلت أعلى مستوى"}</p></div>
  <div class="st3"><div><b>${dn}</b><span>جلسة من ${SS.length}</span></div><div><b>${o.m}</b><span>سؤال متقَن</span></div><div><b>${streak()}</b><span>أيام ورا بعض</span></div></div>
@@ -231,7 +236,7 @@ function grade(ok,fix){const it=Z.q[Z.i],q=it.q,t=today(),s=S.q[q.id]||(S.q[q.id
  if(ok){Z.combo++;if(!it.r){s.l=Math.min((s.l||0)+(s.lastOk===t?0:1),4);s.lastOk=t;s.w=0;s.d=addDays(t,[0,1,3,7,14][s.l]);S.xp+=5+5*q.d;Z.ok++}else{s.w=0;s.l=0;s.d=addDays(t,1);S.xp+=5}}
  else{Z.combo=0;s.l=0;s.w=1;s.d=t;if(Z.q.filter(x=>x.q===q).length<3){Z.ins=Math.min(Z.i+3,Z.q.length);Z.q.splice(Z.ins,0,{q,r:1})}}
  save();const right=q.t==="mcq"?q.o[q.a]:q.t==="tf"?(q.a?"صح":"غلط"):q.t==="fill"?q.a[0]:q.o.map((x,k)=>k+1+". "+x).join("\n");
- $("#fb").innerHTML=`<div class="fb ${ok?"ok":"bad"}"><h3>${ok?"صح":"غلط، وبيرجع لك بعد شوي"}</h3>${ok?"":`<div class="ans" style="white-space:pre-line">الصح: ${esc(q.t==="fill"?q.ex.split(/[:.،]/)[0]:right)}</div>`}<p>${esc(q.ex)}</p>${q.eg?`<span class="lbl">مثال</span><p>${esc(q.eg)}</p>`:""}${q.why?`<span class="lbl">ليش يهمك في شغلك؟</span><p style="margin:0">${esc(q.why)}</p>`:""}</div><div class="actions">${q.t==="fill"&&!ok?'<button class="btn sec" data-a="same">جوابي نفس المعنى</button>':""}<button class="btn" data-a="next">${Z.i+1<Z.q.length?"التالي":"النتيجة"}</button></div>`;
+ $("#fb").innerHTML=`<div class="fb ${ok?"ok":"bad"}"><h3>${ok?"صح":"غلط، وبيرجع لك بعد شوي"}</h3>${ok?"":`<div class="ans" style="white-space:pre-line">الصح: ${esc(q.t==="fill"?q.ex.split(/[:،]|\.(?!\d)/)[0]:right)}</div>`}<p>${esc(q.ex)}</p>${q.eg?`<span class="lbl">مثال</span><p>${esc(q.eg)}</p>`:""}${q.why?`<span class="lbl">ليش يهمك في شغلك؟</span><p style="margin:0">${esc(q.why)}</p>`:""}</div><div class="actions">${q.t==="fill"&&!ok?'<button class="btn sec" data-a="same">جوابي نفس المعنى</button>':""}<button class="btn" data-a="next">${Z.i+1<Z.q.length?"التالي":"النتيجة"}</button></div>`;
  setTimeout(()=>{const f=$("#fb");if(f)f.scrollIntoView({behavior:"smooth",block:"nearest"})},50)}
 function rend(){view="end";const c=cnt(),nt=tier(overall().pf);app.innerHTML=`<div style="text-align:center;padding:40px 0 20px"><div style="font-size:64px;font-weight:900;color:var(--y);line-height:1.1">${Z.ok} من ${Z.n}</div><h1>صح من أول مرة</h1><p class="sub" style="margin-top:8px">${c>=20?"خلصت هدف اليوم: 20 سؤال.":`باقي ${20-c} سؤال لهدف اليوم.`}</p>${nt>Z.tier?`<div class="out"><b>ارتفع مستواك:</b> صرت ${TIERS[nt][1]}، وانفتحت لك أسئلة أصعب.</div>`:""}</div><button class="btn" data-a="daily">10 أسئلة ثانية</button><button class="btn sec" style="margin-top:8px" data-a="home">الرئيسية</button>`;scrollTo(0,0)}
 /* ---------- أدوات ---------- */
@@ -269,7 +274,10 @@ document.addEventListener("click",e=>{
  case"exp":{const code="ACAD1:"+b64.e(S);sheet(`<b>كود تقدمك</b><p class="hint">انسخه وأرسله لنفسك في الواتساب.</p><textarea id="bk" readonly>${code}</textarea><button class="btn" data-a="cpb">انسخ</button><button class="btn sec" style="margin-top:8px" data-a="x">إغلاق</button>`);break}
  case"cpb":copy($("#bk").value,$("#bk"));break;
  case"imp":sheet('<b>استرجع تقدمك</b><p class="hint">الصق الكود كامل. يستبدل التقدم الموجود في هذا الجهاز.</p><textarea id="bk"></textarea><p class="hint" id="bm" style="color:var(--bad)"></p><button class="btn" data-a="dimp">استرجع</button><button class="btn sec" style="margin-top:8px" data-a="x">إغلاق</button>');break;
- case"dimp":try{const v=$("#bk").value.trim();if(!v.startsWith("ACAD1:"))throw 0;const o=b64.d(v.slice(6).replace(/\s/g,""));if(!o||typeof o.q!=="object")throw 0;S=o;norm();save();$("#sheet").remove();go("prog");pop("رجع تقدمك")}catch(x){$("#bm").textContent="الكود مو كامل. انسخه مرة ثانية من أوله لآخره."}break;
+ case"dimp":try{const v=$("#bk").value.trim();if(!v.startsWith("ACAD1:"))throw 0;const o=b64.d(v.slice(6).replace(/\s/g,""));if(!o||typeof o.q!=="object")throw 0;S=o;norm();dates();save();$("#sheet").remove();go("prog");pop("رجع تقدمك")}catch(x){$("#bm").textContent="الكود مو كامل. انسخه مرة ثانية من أوله لآخره."}break;
+ case"lt":{lateOpen=!lateOpen;const y=scrollY;vUnits();badge();scrollTo(0,y);break}
+ case"shq":sheet(`<b>ابدأ من حيث وقفت</b><p class="hint">جلستك الجاية تصير اليوم، والباقي يمشي وراها يوم بيوم. موعد الإطلاق يصير <b>${fd(shiftPlan(false))}</b>. شغلك وتقدمك ما يتغير.</p><button class="btn" data-a="shg">حرّك الخطة</button><button class="btn sec" style="margin-top:8px" data-a="x">خلها مثل ما هي</button>`);break;
+ case"shg":shiftPlan(true);openWk=null;$("#sheet").remove();go("today");pop("تحركت الخطة");break;
  case"x":$("#sheet").remove();break;
  }});
 go("today");update();
